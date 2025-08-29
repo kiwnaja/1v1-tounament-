@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FF7Y Tournament</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f2f2f2; margin:0; padding:0; }
+    header { background:#222; color:#fff; padding:10px; text-align:center; }
+    main { padding:20px; max-width:900px; margin:auto; }
+    .card { background:#fff; border-radius:8px; padding:20px; margin-bottom:20px; box-shadow:0 4px 10px rgba(0,0,0,.1); }
+    input, button { padding:8px 12px; margin:5px; font-size:14px; }
+    button { cursor:pointer; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; }
+    th, td { border:1px solid #ddd; padding:8px; text-align:center; }
+    th { background:#eee; }
+    .highlight { background: #d1ffd1; font-weight:bold; }
+    .admin-controls input { width:90%; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⚔️ FF7Y 1v1 Tournament</h1>
+  </header>
+  <main>
+    <div id="login" class="card">
+      <h2>เข้าสู่ระบบ</h2>
+      <label>ชื่อผู้ใช้:</label><br>
+      <input type="text" id="username" placeholder="ชื่อในเกม หรือ admin"/><br>
+      <label>รหัสผ่าน (เฉพาะแอดมิน):</label><br>
+      <input type="password" id="password" placeholder="รหัสผ่าน"/><br>
+      <button type="button" onclick="login()">เข้าสู่ระบบ</button>
+    </div>
+
+    <div id="playerView" class="card" style="display:none">
+      <h2>ตารางแข่งของคุณ</h2>
+      <p id="welcome"></p>
+      <table id="matchTable"></table>
+      <button type="button" onclick="logout()">ออกจากระบบ</button>
+    </div>
+
+    <div id="adminView" class="card" style="display:none">
+      <h2>โหมดแอดมิน</h2>
+      <p>คุณสามารถแก้ไขชื่อผู้เล่นและเวลาได้</p>
+      <table id="adminTable"></table>
+      <button type="button" onclick="saveChanges()">บันทึกการเปลี่ยนแปลง</button>
+      <button type="button" onclick="logout()">ออกจากระบบ</button>
+    </div>
+  </main>
+
+  <script>
+    let matches = [
+      { id:1, p1:"PlayerA", p2:"PlayerB", time:"13:00" },
+      { id:2, p1:"PlayerC", p2:"PlayerD", time:"13:30" },
+      { id:3, p1:"PlayerE", p2:"PlayerF", time:"14:00" },
+      { id:4, p1:"PlayerG", p2:"PlayerH", time:"14:30" }
+    ];
+    let currentUser = null;
+    let isAdmin = false;
+
+    function login(){
+      const user = document.getElementById('username').value.trim();
+      const pass = document.getElementById('password').value.trim();
+
+      if(user.toLowerCase() === "admin"){
+        if(pass === "123456"){
+          if(confirm("คุณยืนยันจะเข้าโหมดแอดมินใช่มั้ย?")){
+            isAdmin = true;
+            document.getElementById('login').style.display = 'none';
+            showAdmin();
+          }
+        } else {
+          alert("รหัสผ่านไม่ถูกต้อง!");
+        }
+      } else if(user){
+        currentUser = user;
+        localStorage.setItem("playerName", currentUser);
+        document.getElementById('login').style.display = 'none';
+        showPlayer();
+      } else {
+        alert("กรุณาใส่ชื่อผู้ใช้");
+      }
+    }
+
+    function showPlayer(){
+      document.getElementById('playerView').style.display = 'block';
+      document.getElementById('welcome').innerText = "ยินดีต้อนรับ " + currentUser;
+      renderMatches("matchTable", false);
+    }
+
+    function showAdmin(){
+      document.getElementById('adminView').style.display = 'block';
+      renderMatches("adminTable", true);
+    }
+
+    function renderMatches(tableId, editable){
+      const table = document.getElementById(tableId);
+      let html = "<tr><th>รอบ</th><th>ผู้เล่น 1</th><th>ผู้เล่น 2</th><th>เวลา</th></tr>";
+      matches.forEach(m => {
+        if(editable){
+          html += `<tr>
+            <td>${m.id}</td>
+            <td><input type="text" value="${m.p1}" data-id="${m.id}" data-field="p1"></td>
+            <td><input type="text" value="${m.p2}" data-id="${m.id}" data-field="p2"></td>
+            <td><input type="text" value="${m.time}" data-id="${m.id}" data-field="time"></td>
+          </tr>`;
+        } else {
+          let cls = (m.p1.toLowerCase()===currentUser?.toLowerCase() || m.p2.toLowerCase()===currentUser?.toLowerCase()) ? 'highlight' : '';
+          html += `<tr class="${cls}"><td>${m.id}</td><td>${m.p1}</td><td>${m.p2}</td><td>${m.time}</td></tr>`;
+        }
+      });
+      table.innerHTML = html;
+    }
+
+    function saveChanges(){
+      const inputs = document.querySelectorAll('#adminTable input');
+      inputs.forEach(inp => {
+        const id = parseInt(inp.dataset.id);
+        const field = inp.dataset.field;
+        const match = matches.find(m=>m.id===id);
+        if(match) match[field] = inp.value;
+      });
+      alert("บันทึกแล้ว!");
+      renderMatches("adminTable", true);
+    }
+
+    function logout(){
+      currentUser = null;
+      isAdmin = false;
+      localStorage.removeItem("playerName");
+      document.getElementById('login').style.display = 'block';
+      document.getElementById('playerView').style.display = 'none';
+      document.getElementById('adminView').style.display = 'none';
+      document.getElementById('username').value = '';
+      document.getElementById('password').value = '';
+    }
+
+    window.onload = () => {
+      const saved = localStorage.getItem("playerName");
+      if(saved){
+        currentUser = saved;
+        document.getElementById('login').style.display = 'none';
+        showPlayer();
+      }
+    }
+  </script>
+</body>
+</html>
